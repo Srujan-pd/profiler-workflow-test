@@ -1,0 +1,43 @@
+name: Profiler Enforcement
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize]
+
+jobs:
+  profiler-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect API changes
+        id: detect
+        run: |
+          git fetch origin ${{ github.base_ref }}
+          CHANGED=$(git diff --name-only origin/${{ github.base_ref }} HEAD | grep "^src/api/" || true)
+          if [ -z "$CHANGED" ]; then
+            echo "no_api_changes=true" >> $GITHUB_OUTPUT
+          else
+            echo "no_api_changes=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Validate profiler screenshot in PR body
+        if: steps.detect.outputs.no_api_changes == 'false'
+        uses: actions/github-script@v6
+        with:
+          script: |
+            const body = context.payload.pull_request.body || "";
+            if (!body.match(/!\[.*\]\(.*profile.*\.(png|jpg|jpeg)\)/i)) {
+              core.setFailed("❌ Profiler screenshot missing in PR description.");
+            }
+
+      - name: Validate profiler artifact file
+        if: steps.detect.outputs.no_api_changes == 'false'
+        run: |
+          if ! git diff --name-only origin/${{ github.base_ref }} HEAD | grep "^profiling/"; then
+            echo "❌ Profiler output file missing in profiling/ directory."
+            exit 1
+          fi
