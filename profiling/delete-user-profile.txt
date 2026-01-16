@@ -1,0 +1,8 @@
+Profiler Report - Delete User API
+==================================
+Date: 2024-01-16
+Endpoint: DELETE /api/users/:id
+
+Performance:
+- Avg Response: 150ms
+- Memory: 45MB
